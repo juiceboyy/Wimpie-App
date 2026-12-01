@@ -72,7 +72,7 @@ async function getOpenstaandeFacturen({ debug = false } = {}) {
   const authClient = await auth.getClient();
   const sheets = google.sheets({ version: 'v4', auth: authClient });
 
-  const ranges = ['Q1 Verkoop!A:L', 'Q2 Verkoop!A:L', 'Q3 Verkoop!A:L', 'Q4 Verkoop!A:L'];
+  const ranges = ['Q1 Verkoop!A:N', 'Q2 Verkoop!A:N', 'Q3 Verkoop!A:N', 'Q4 Verkoop!A:N'];
   const response = await sheets.spreadsheets.values.batchGet({ spreadsheetId: SPREADSHEET_ID, ranges });
 
   const today = new Date();
@@ -84,17 +84,22 @@ async function getOpenstaandeFacturen({ debug = false } = {}) {
 
   valueRanges.forEach((vr, sheetIndex) => {
     const rows = vr.values || [];
+    const headers = (rows[0] || []).map(h => String(h || '').trim().toLowerCase());
+    const detectedBetaaldIdx = headers.findIndex(h => h === 'betaald' || h.includes('betaald'));
+    const betaaldIdx = detectedBetaaldIdx !== -1 ? detectedBetaaldIdx : 10;
+
     // Sla header-rij over
     rows.slice(1).forEach((row, rowIndex) => {
       const datumStr = row[0];
       const factuurnummer = row[1];
       const klant_naam = row[3];
-      const betaald = row[10];
+      const betaald = row[betaaldIdx];
 
       if (debug) {
         debugRijen.push({
           sheet: `Q${sheetIndex + 1} Verkoop`,
           rij: rowIndex + 2,
+          betaaldKolomIndex: betaaldIdx,
           datumRaw: datumStr,
           factuurnummer: factuurnummer || '(leeg)',
           klant: klant_naam || '(leeg)',
