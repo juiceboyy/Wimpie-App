@@ -62,7 +62,7 @@ async function getExportData(maand) {
         bsn: row[2] || '',
         code: row[3] || '',
         tarief: row[4] || '',
-        vervoerTarief: parseFloat(String(row[5] || '').replace(',', '.')) || 0,
+        vervoerTarief: parseFloat(String(row[5] || '').replace(/[^0-9,.-]/g, '').replace(',', '.')) || 0,
       };
     }
   });
