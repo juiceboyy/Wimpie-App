@@ -90,37 +90,48 @@ ${formattedReports}
 Schrijf nu het Jaarverslag in schone HTML:`;
 
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) throw new Error("GEMINI_API_KEY is niet ingesteld.");
+    if (!apiKey) throw new Error('GEMINI_API_KEY is niet ingesteld.');
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
+    const url = 'https://generativelanguage.googleapis.com/v1/interactions';
 
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+        'Api-Revision': '2026-05-20',
+      },
       body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: systemInstruction }]
+        model: 'gemini-4-hydrogen',
+        system_instruction: systemInstruction,
+        input: userPrompt,
+        store: false,
+        generation_config: {
+          thinking_level: 'low',
         },
-        contents: [{
-          parts: [{ text: userPrompt }]
-        }],
-        generationConfig: {
-          temperature: 0.7
-        }
-      })
+      }),
     });
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error("Gemini API Error for Annual Report:", errText);
-      throw new Error("Fout bij aanroepen Gemini API.");
+      console.error('Gemini API Error for Annual Report:', errText);
+      throw new Error('Fout bij aanroepen Gemini API.');
     }
 
     const data = await response.json();
-    let generatedHTML = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    
+    let generatedHTML = (data.steps || [])
+      .filter((step) => step.type === 'model_output')
+      .flatMap((step) => step.content || [])
+      .filter((part) => part.type === 'text' && typeof part.text === 'string')
+      .map((part) => part.text)
+      .join('');
+
     // Verwijder eventuele per ongeluk gegenereerde markdown blocks
     generatedHTML = generatedHTML.replace(/^```html\s*/i, '').replace(/```\s*$/g, '').trim();
+
+    if (!generatedHTML) {
+      throw new Error('Geen tekst ontvangen van de Gemini API.');
+    }
 
     return { 
       statusCode: 200, 
